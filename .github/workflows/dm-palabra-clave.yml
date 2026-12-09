@@ -1,0 +1,45 @@
+name: DM por palabra clave
+
+on:
+  workflow_dispatch:
+    inputs:
+      enviar:
+        description: "Enviar de verdad (si no, solo simula)"
+        type: boolean
+        default: false
+  # La ejecucion cada 15 minutos se activa cuando Francisco lo apruebe:
+  # schedule:
+  #   - cron: "*/15 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dm-palabra-clave
+  cancel-in-progress: false
+
+jobs:
+  dm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Responder comentarios
+        env:
+          META_SYSTEM_TOKEN: ${{ secrets.META_SYSTEM_TOKEN }}
+          DM_CARPETA: dm
+          DM_HUELLAS: "1"
+          MODO: ${{ (github.event_name == 'schedule' || inputs.enviar) && '--enviar' || '' }}
+        run: IG_BUSINESS_ID="$(cat dm/ig-id.txt)" python dm/dm_palabra_clave.py $MODO
+
+      - name: Guardar el registro
+        if: always()
+        run: |
+          git diff --quiet -- dm/dm-enviados.csv && exit 0
+          git config user.name "dm-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dm/dm-enviados.csv
+          git commit -q -m "dm: registro"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
+          exit 1
