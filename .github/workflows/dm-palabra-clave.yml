@@ -7,9 +7,12 @@ on:
         description: "Enviar de verdad (si no, solo simula)"
         type: boolean
         default: false
-  # La ejecucion cada 15 minutos se activa cuando Francisco lo apruebe:
-  # schedule:
-  #   - cron: "*/15 * * * *"
+  # Encendido con el si de Francisco el 16/12/2026. Cada 30 min (unas 12 llamadas a Meta por
+  # pasada; el limite #4 lo comparte con la bandeja de DM y las metricas). Apagar: comentar
+  # estas dos lineas, o desactivar el workflow en la pestana Actions del repo.
+  # Si una pasada falla, GitHub avisa por correo a quien edito este cron por ultima vez.
+  schedule:
+    - cron: "7,37 * * * *"
 
 permissions:
   contents: write

@@ -9,9 +9,12 @@ Para un carrusel o reel nuevo basta una linea mas: varias palabras pueden apunta
 mismo texto, y entonces una persona recibe ese lead magnet una sola vez.
 
 POR DEFECTO SOLO SIMULA. No envia nada sin --enviar.
+DESDE EL 16/12/2026 EL ENVIO CORRE EN GITHUB ACTIONS (soulmotion-hosting, cada 30 min).
+En este PC --enviar se niega salvo --forzar-local: dos registros = DM doble.
+Cambios aqui se llevan alla con _scripts/sincronizar_dm_hosting.py.
 
   python _scripts/dm_palabra_clave.py              # simula: lista a quien le escribiria
-  python _scripts/dm_palabra_clave.py --enviar     # envia de verdad (pide el si de Francisco)
+  python _scripts/dm_palabra_clave.py --enviar     # solo en Actions (DM_HUELLAS=1)
   python _scripts/dm_palabra_clave.py --palabra HONGO   # solo esa palabra
 
 Mientras la primera linea de un texto diga BORRADOR, esa palabra no se envia.
@@ -72,6 +75,8 @@ def cargar_env():
 
 def pedir(url, datos=None, token=None):
     """GET (datos=None) o POST JSON a la Graph API. Devuelve el JSON o lanza RuntimeError."""
+    global LLAMADAS
+    LLAMADAS += 1
     cabeceras = {"Authorization": f"Bearer {token}"}
     cuerpo = None
     if datos is not None:
@@ -173,18 +178,27 @@ def leer_mensaje(archivo):
     return ruta, texto, (not borrador and bool(texto))
 
 
+LLAMADAS = 0  # llamadas a Meta en esta pasada (el limite #4 es por app y por hora)
+
+
 def candidatos(env, palabras, ahora):
+    """Los comentarios vienen anidados en la lista de publicaciones: una llamada por cada 50
+    publicaciones, no una por publicacion. Solo se pide mas a una publicacion si sus
+    comentarios no caben en la primera pagina anidada."""
     token, ig = env["META_SYSTEM_TOKEN"], env["IG_BUSINESS_ID"]
-    medios, url = [], f"{API}/{ig}/media?fields=id,timestamp,permalink&limit=50"
+    campos = "id,text,timestamp,username,from,replies{id,text,timestamp,username,from}"
+    url = f"{API}/{ig}/media?fields=id,timestamp,permalink,comments.limit(50){{{campos}}}&limit=50"
+    medios = []
     while url:  # todas: un viral viejo puede seguir recibiendo comentarios
         pagina = pedir(url, token=token)
         medios += pagina.get("data", [])
         url = pagina.get("paging", {}).get("next")
-    campos = "id,text,timestamp,username,from,replies{id,text,timestamp,username,from}"
     for m in medios:
-        url = f"{API}/{m['id']}/comments?fields={campos}&limit=50"
-        while url:
-            pagina = pedir(url, token=token)
+        primera = m.get("comments") or {}
+        paginas = [primera]
+        url = (primera.get("paging") or {}).get("next")
+        while paginas:
+            pagina = paginas.pop()
             for c in pagina.get("data", []):
                 for x in [c] + c.get("replies", {}).get("data", []):
                     if (x.get("username") or "").lower() == CUENTA_PROPIA:
@@ -195,7 +209,10 @@ def candidatos(env, palabras, ahora):
                         if contiene_palabra(x.get("text", ""), palabra):
                             yield m, x, palabra
                             break
-            url = pagina.get("paging", {}).get("next")
+            if url:  # la publicacion tiene mas comentarios de los que vinieron anidados
+                siguiente = pedir(url, token=token)
+                url = (siguiente.get("paging") or {}).get("next")
+                paginas.append(siguiente)
 
 
 def enviar(env, comment_id, texto):
@@ -210,7 +227,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--palabra", help="solo esta palabra (por defecto, todas las activas)")
     ap.add_argument("--enviar", action="store_true", help="envia de verdad; sin esto solo simula")
+    ap.add_argument("--forzar-local", action="store_true",
+                    help="enviar desde este PC aunque el envio corra en GitHub Actions (riesgo de DM doble)")
     args = ap.parse_args()
+    if args.enviar and not PUBLICO and not args.forzar_local:
+        sys.exit("PARO SIN ENVIAR: desde el 16/12/2026 el envio corre solo en GitHub Actions "
+                 "(repo soulmotion-hosting), con su propio registro. Enviar desde aqui puede mandar "
+                 "un DM doble. Aqui solo se simula. Si Actions esta apagado: --enviar --forzar-local "
+                 "y despues _scripts/sincronizar_dm_hosting.py.")
 
     env = cargar_env()
     global SAL
@@ -268,7 +292,7 @@ def main():
             apuntar({**fila, "estado": estado, "detalle": detalle})
         except OSError as e:
             sys.exit(f"PARO: el envio quedo como 'intentando' en {REGISTRO} ({e}). No se repetira.")
-    print(f"Total pendientes: {pendientes}")
+    print(f"Total pendientes: {pendientes} - llamadas a Meta en esta pasada: {LLAMADAS}")
     for archivo, (ruta, texto, aprobado) in sorted(mensajes.items()):
         if texto is None:
             print(f"Aviso: falta el texto {ruta}")
