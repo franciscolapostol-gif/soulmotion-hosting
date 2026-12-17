@@ -230,7 +230,8 @@ def main():
     ap.add_argument("--forzar-local", action="store_true",
                     help="enviar desde este PC aunque el envio corra en GitHub Actions (riesgo de DM doble)")
     args = ap.parse_args()
-    if args.enviar and not PUBLICO and not args.forzar_local:
+    en_actions = os.environ.get("GITHUB_ACTIONS") == "true" and PUBLICO
+    if args.enviar and not en_actions and not args.forzar_local:
         sys.exit("PARO SIN ENVIAR: desde el 16/12/2026 el envio corre solo en GitHub Actions "
                  "(repo soulmotion-hosting), con su propio registro. Enviar desde aqui puede mandar "
                  "un DM doble. Aqui solo se simula. Si Actions esta apagado: --enviar --forzar-local "
