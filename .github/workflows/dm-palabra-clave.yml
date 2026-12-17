@@ -31,6 +31,7 @@ jobs:
       - name: Responder comentarios
         env:
           META_SYSTEM_TOKEN: ${{ secrets.META_SYSTEM_TOKEN }}
+          DM_SAL: ${{ secrets.DM_SAL }}
           DM_CARPETA: dm
           DM_HUELLAS: "1"
           MODO: ${{ (github.event_name == 'schedule' || inputs.enviar) && '--enviar' || '' }}
