@@ -40,10 +40,11 @@ jobs:
       - name: Guardar el registro
         if: always()
         run: |
-          git diff --quiet -- dm/dm-enviados.csv && exit 0
+          git add dm/dm-enviados.csv
+          if [ -f dm/dm-publicas.csv ]; then git add dm/dm-publicas.csv; fi
+          git diff --cached --quiet && exit 0
           git config user.name "dm-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dm/dm-enviados.csv
           git commit -q -m "dm: registro"
           for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
           exit 1
