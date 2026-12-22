@@ -93,3 +93,4 @@ fecha_envio,palabra,texto,persona_id,usuario,comment_id,media_id,fecha_comentari
 2026-12-17T19:21:08+00:00,SUPERAR,dm-guia.txt,h:49a9d0404aac7138cef4362f,,h:8f8fb4ac502c055729a5d2a6,18015647415005458,2026-12-16T00:28:06+0000,intentando,
 2026-12-17T19:21:08+00:00,SUPERAR,dm-guia.txt,h:49a9d0404aac7138cef4362f,,h:8f8fb4ac502c055729a5d2a6,18015647415005458,2026-12-16T00:28:06+0000,enviado,
 2026-12-22T07:54:26+00:00,SUPERAR,dm-guia.txt,h:508ae5dc72f283603222717f,,h:3cff9a515f782bbeb4796795,17970358890105050,2026-12-22T02:20:13+0000,omitido,"misma persona, ya recibio este texto"
+2026-12-22T15:30:50+00:00,SUPERAR,dm-guia.txt,h:508ae5dc72f283603222717f,,h:44e711102b7514049cb7a2d9,18671183656011404,2026-12-22T11:19:39+0000,omitido,"misma persona, ya recibio este texto"
