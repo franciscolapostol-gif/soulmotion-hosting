@@ -101,6 +101,19 @@ def pedir(url, datos=None, token=None):
         raise RuntimeError(f"fallo de red o respuesta: {e}") from None
 
 
+def motivo(error):
+    """Lo que se guarda de un error. En modo publico solo el codigo de Meta: su mensaje puede
+    traer ids de Instagram, y el registro vive en un repo publico."""
+    texto = str(error)
+    if not PUBLICO:
+        return texto[:300]
+    try:
+        e = json.loads(texto).get("error", {})
+        return f"meta code {e.get('code', '?')}/{e.get('error_subcode', '-')}"
+    except (ValueError, AttributeError):
+        return "fallo de red" if texto.startswith("fallo de red") else "error"
+
+
 def huella(valor):
     """En modo publico, el id se guarda como huella; en local, tal cual."""
     if not PUBLICO or not valor:
@@ -160,8 +173,9 @@ def apuntar(fila, registro=None, campos=CAMPOS):
 
 
 def publicas_hechas():
-    """Comentarios que ya tienen (o pudieron tener) respuesta publica: 'ok' o 'intentando'
-    sin fila posterior. Un 'error' no se reintenta solo: el DM de ese comentario ya salio."""
+    """Comentarios con una respuesta publica ya intentada, salga como salga ('ok', 'error' o
+    'intentando' sin cierre). Nunca se reintenta: un 'error' puede haber salido igual (p. ej. un
+    timeout con la respuesta ya publicada). Mejor perder una publica que mandar dos."""
     ultima = {}
     try:
         if REGISTRO_PUB.exists():
@@ -171,7 +185,7 @@ def publicas_hechas():
     except (OSError, csv.Error) as e:  # sin registro legible no se responde en publico; el DM sigue
         print(f"Aviso: no puedo leer {REGISTRO_PUB.name} ({e}); esta pasada no responde en publico.")
         return None
-    return {cid for cid, estado in ultima.items() if estado in ("ok", "intentando")}
+    return {cid for cid, estado in ultima.items() if estado in ("ok", "error", "intentando")}
 
 
 def leer_palabras(solo=None):
@@ -289,7 +303,7 @@ def publicar_respuesta(env, c, m, palabra, archivo_pub, variantes, hechas_pub, a
         estado, detalle = "ok", "" if PUBLICO else r.get("id", "")
         print(f"     publica OK (variante {n + 1})")
     except Exception as e:  # noqa: BLE001 - la publica nunca para el DM
-        estado, detalle = "error", str(e)[:300]
+        estado, detalle = "error", motivo(e)
         print(f"     publica ERROR: {'(detalle en el registro)' if PUBLICO else e}")
     try:
         apuntar({**fila, "estado": estado, "detalle": detalle}, REGISTRO_PUB, CAMPOS_PUB)
@@ -391,7 +405,7 @@ def main():
             ya.add(persona)
             print("     OK")
         except RuntimeError as e:
-            estado, detalle = "error", str(e)[:300]
+            estado, detalle = "error", motivo(e)
             print(f"     ERROR: {'(detalle en el registro)' if PUBLICO else e}")
         try:
             apuntar({**fila, "estado": estado, "detalle": detalle})
