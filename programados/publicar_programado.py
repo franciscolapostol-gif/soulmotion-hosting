@@ -53,6 +53,7 @@ def marcar_fallido(ruta, p, motivo, ahora):
 
 def main(argv):
     publicar = "--publicar" in argv
+    comprobar = "--comprobar" in argv  # solo lee el contenedor con el secreto; nunca publica
     token = os.environ.get("META_SYSTEM_TOKEN", "")
     ahora = datetime.datetime.now(datetime.timezone.utc)
     fallos = 0
@@ -63,6 +64,11 @@ def main(argv):
         with io.open(ruta, encoding="utf-8") as f:
             p = json.load(f)
         nombre = os.path.basename(ruta)
+        if comprobar:
+            estado = llamar("GET", "%s?fields=status_code" % p["creation_id"], token) if token else {"error": "sin token"}
+            print("%s: COMPROBACIÓN · el secreto lee el contenedor: %s" % (nombre, estado.get("error") or estado.get("status_code")))
+            fallos += 1 if "error" in estado else 0
+            continue
         if p.get("id_publicacion"):
             print("%s: ya publicado (%s)" % (nombre, p.get("url_publicada") or p["id_publicacion"]))
             continue

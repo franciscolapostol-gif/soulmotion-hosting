@@ -10,11 +10,15 @@ on:
     types: [completed]
   # Respaldo por si cron-job.org no dispara: el horario propio de GitHub (puede llegar con retraso).
   schedule:
-    - cron: "5,35 18-23 * * *"
+    - cron: "5,35 18-23 26 12 *"
   workflow_dispatch:
     inputs:
       publicar:
         description: "Publicar de verdad (si no, solo simula)"
+        type: boolean
+        default: false
+      comprobar:
+        description: "Solo comprobar que el secreto lee el contenedor (no publica nunca)"
         type: boolean
         default: false
 
@@ -37,7 +41,7 @@ jobs:
       - name: Publicar lo que toca
         env:
           META_SYSTEM_TOKEN: ${{ secrets.META_SYSTEM_TOKEN }}
-          MODO: ${{ (github.event_name != 'workflow_dispatch' || inputs.publicar) && '--publicar' || '' }}
+          MODO: ${{ inputs.comprobar && '--comprobar' || ((github.event_name != 'workflow_dispatch' || inputs.publicar) && '--publicar' || '') }}
         run: python programados/publicar_programado.py $MODO
 
       - name: Guardar el registro
@@ -47,6 +51,6 @@ jobs:
           git diff --cached --quiet && exit 0
           git config user.name "reel-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -q -m "reel programado: publicado"
+          git commit -q -m "reel programado: registro (publicado o fallido, ver el json)"
           for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
           exit 1
