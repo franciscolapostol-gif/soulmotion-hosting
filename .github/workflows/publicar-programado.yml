@@ -1,0 +1,49 @@
+name: Publicar reel programado
+
+# Se lanza cada vez que termina «DM por palabra clave» (cada 30 min, por cron-job.org), sin
+# tocar ese flujo. Publica los reels de programados/*.json cuya hora ya llegó (26/12/2026).
+# A mano (Actions > Run workflow) solo simula, salvo que se marque «publicar».
+# Apagar: desactivar este workflow en la pestaña Actions del repo.
+on:
+  workflow_run:
+    workflows: ["DM por palabra clave"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar de verdad (si no, solo simula)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar-programado
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Publicar lo que toca
+        env:
+          META_SYSTEM_TOKEN: ${{ secrets.META_SYSTEM_TOKEN }}
+          MODO: ${{ (github.event_name == 'workflow_run' || inputs.publicar) && '--publicar' || '' }}
+        run: python programados/publicar_programado.py $MODO
+
+      - name: Guardar el registro
+        if: always()
+        run: |
+          git add programados/*.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git config user.name "reel-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "reel programado: publicado"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
+          exit 1
