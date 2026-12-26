@@ -8,6 +8,9 @@ on:
   workflow_run:
     workflows: ["DM por palabra clave"]
     types: [completed]
+  # Respaldo por si cron-job.org no dispara: el horario propio de GitHub (puede llegar con retraso).
+  schedule:
+    - cron: "5,35 18-23 * * *"
   workflow_dispatch:
     inputs:
       publicar:
@@ -34,7 +37,7 @@ jobs:
       - name: Publicar lo que toca
         env:
           META_SYSTEM_TOKEN: ${{ secrets.META_SYSTEM_TOKEN }}
-          MODO: ${{ (github.event_name == 'workflow_run' || inputs.publicar) && '--publicar' || '' }}
+          MODO: ${{ (github.event_name != 'workflow_dispatch' || inputs.publicar) && '--publicar' || '' }}
         run: python programados/publicar_programado.py $MODO
 
       - name: Guardar el registro

@@ -44,6 +44,13 @@ def utc(txt):
     return datetime.datetime.strptime(txt, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
 
 
+def marcar_fallido(ruta, p, motivo, ahora):
+    """Deja escrito por qué se dejó de intentar: así no falla (ni manda un correo) cada 30 min."""
+    p["fallido"] = "%s (%s UTC)" % (motivo, ahora.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    with io.open(ruta, "w", encoding="utf-8") as f:
+        json.dump(p, f, ensure_ascii=False, indent=1)
+
+
 def main(argv):
     publicar = "--publicar" in argv
     token = os.environ.get("META_SYSTEM_TOKEN", "")
@@ -59,6 +66,9 @@ def main(argv):
         if p.get("id_publicacion"):
             print("%s: ya publicado (%s)" % (nombre, p.get("url_publicada") or p["id_publicacion"]))
             continue
+        if p.get("fallido"):
+            print("%s: se dejó de intentar: %s" % (nombre, p["fallido"]))
+            continue
         desde, caduca = utc(p["publicar_desde_utc"]), utc(p["caduca_utc"])
         if ahora < desde:
             print("%s: aún no toca (faltan %d min)" % (nombre, (desde - ahora).total_seconds() // 60))
@@ -67,6 +77,8 @@ def main(argv):
             print("%s: ERROR el contenedor caducó a las %s UTC y ya no se puede publicar"
                   % (nombre, p["caduca_utc"]))
             fallos += 1
+            if publicar:
+                marcar_fallido(ruta, p, "contenedor caducado", ahora)
             continue
         if not token:
             print("%s: ERROR falta el secreto META_SYSTEM_TOKEN" % nombre)
@@ -80,9 +92,18 @@ def main(argv):
         cod = estado.get("status_code")
         if cod == "PUBLISHED":
             print("%s: Meta dice que el contenedor ya está publicado; no se repite" % nombre)
+            if not publicar:
+                continue
             p["id_publicacion"] = "ya-publicado-segun-meta"
+        elif cod in ("ERROR", "EXPIRED"):
+            print("%s: ERROR el contenedor está en %s y no se puede publicar" % (nombre, cod))
+            fallos += 1
+            if publicar:
+                marcar_fallido(ruta, p, "contenedor en %s" % cod, ahora)
+            continue
         elif cod != "FINISHED":
-            print("%s: ERROR el contenedor está en %s, no FINISHED" % (nombre, cod))
+            print("%s: ERROR el contenedor está en %s, no FINISHED (se reintenta en la próxima pasada)"
+                  % (nombre, cod))
             fallos += 1
             continue
         elif not publicar:
